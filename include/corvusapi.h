@@ -358,6 +358,53 @@ typedef int (*corvus_get_cheats_api_fn)(uint32_t requested_version,
 CORVUS_API_EXPORT int corvus_get_cheats_api(uint32_t requested_version,
                                            corvus_cheats_api *out);
 
+/* Optional cartridge sensors and rumble, independent of ABI 0. See
+ * docs/PERIPHERALS.md. All calls use the base owner thread, between frames,
+ * and emit no AV callbacks. The host owns device sensors, vibration and any
+ * mapping from controls; a core never calls the platform. */
+#define CORVUS_PERIPHERALS_API_VERSION 1u
+#define CORVUS_PERIPHERALS_ENTRYPOINT "corvus_get_peripherals_api"
+#define CORVUS_PERIPHERALS_FULL_SCALE 32767
+
+/* Axis values are clamped to -32768..32767, never rejected for their range.
+ * Unused axes are ignored.
+ * LIGHT: x from 0 (darkness, also any negative value) to 32767 (full sun).
+ * ROTATION: x is the speed around the screen's axis, positive clockwise as the
+ * player sees the screen; full scale is the fastest speed the sensor measures.
+ * TILT: full scale is 1 g per axis. x > 0 when the right side of the console
+ * goes down, y > 0 when its top edge moves away from the player. */
+enum corvus_sensor {
+    CORVUS_SENSOR_LIGHT = 1u << 0,
+    CORVUS_SENSOR_ROTATION = 1u << 1,
+    CORVUS_SENSOR_TILT = 1u << 2
+};
+
+/* sensors returns the corvus_sensor flags of the content in a loaded zero-based
+ * player slot; hosts ignore unknown flags. set_sensor takes exactly one of these
+ * flags and returns 0 without any effect for another value or a sensor this slot
+ * lacks. Readings start at rest (dark, still, level) on every load, then persist
+ * until replaced or unloaded, including across reset and state restoration.
+ * rumble returns the motor strength after the last run_frame, from 0 (stopped)
+ * to CORVUS_PERIPHERALS_FULL_SCALE; an on/off motor only reports these bounds.
+ * It has no side effect. Contents without a motor always return 0.
+ * NULL/unloaded instances and unavailable slots return 0 everywhere. Failures
+ * may update base last_error. An absent extension is a legacy core.
+ * Negotiation follows the optional version-1 rules: reject unknown version,
+ * NULL or small output without writing; fill only the current structure. */
+typedef struct corvus_peripherals_api {
+    uint32_t struct_size;
+    uint32_t api_version;
+    uint32_t (*sensors)(void *core, uint32_t player);
+    int (*set_sensor)(void *core, uint32_t player, uint32_t sensor,
+                      int32_t x, int32_t y);
+    uint32_t (*rumble)(void *core, uint32_t player);
+} corvus_peripherals_api;
+
+typedef int (*corvus_get_peripherals_api_fn)(uint32_t requested_version,
+                                            corvus_peripherals_api *out);
+CORVUS_API_EXPORT int corvus_get_peripherals_api(uint32_t requested_version,
+                                                corvus_peripherals_api *out);
+
 #ifdef __cplusplus
 }
 #endif

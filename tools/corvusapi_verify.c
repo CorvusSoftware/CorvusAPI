@@ -84,6 +84,31 @@ static const char *inspect_cheats(module_handle module, void *instance) {
     return NULL;
 }
 
+static const char *inspect_peripherals(module_handle module, void *instance) {
+    void *symbol = lookup_symbol(module, CORVUS_PERIPHERALS_ENTRYPOINT);
+    if (!symbol) { puts("Peripherals: absent (legacy module supported)"); return NULL; }
+    corvus_get_peripherals_api_fn entry = NULL;
+    memcpy(&entry, &symbol, sizeof(entry));
+    CHECK_NEGOTIATION(entry, corvus_peripherals_api, CORVUS_PERIPHERALS_API_VERSION);
+    struct { corvus_peripherals_api api; uint64_t guard; } output = {{0}, UINT64_C(0x123456789)};
+    output.api.struct_size = sizeof(output);
+    if (!entry(CORVUS_PERIPHERALS_API_VERSION, &output.api) ||
+        output.guard != UINT64_C(0x123456789) || output.api.struct_size != sizeof(output.api) ||
+        output.api.api_version != CORVUS_PERIPHERALS_API_VERSION)
+        return "invalid peripherals negotiation";
+    corvus_peripherals_api *api = &output.api;
+    if (!api->sensors || !api->set_sensor || !api->rumble) return "incomplete peripherals API";
+    if (api->sensors(instance, 0) || api->sensors(NULL, 0) ||
+        api->rumble(instance, 0) || api->rumble(NULL, 0))
+        return "unloaded instance has sensors or rumble";
+    static const uint32_t sensors[] = {CORVUS_SENSOR_LIGHT, CORVUS_SENSOR_ROTATION, CORVUS_SENSOR_TILT};
+    for (size_t i = 0; i < sizeof(sensors) / sizeof(sensors[0]); ++i)
+        if (api->set_sensor(instance, 0, sensors[i], 0, 0) || api->set_sensor(NULL, 0, sensors[i], 0, 0))
+            return "unloaded sensor operation accepted";
+    puts("Peripherals: sensors and rumble extension present");
+    return NULL;
+}
+
 static const char *inspect_options(module_handle module, void *instance) {
     void *symbol = lookup_symbol(module, CORVUS_OPTIONS_ENTRYPOINT);
     if (!symbol) { puts("Options: absent (legacy module supported)"); return NULL; }
@@ -244,6 +269,7 @@ int main(int argc, char **argv) {
     const char *extension_error = inspect_options(module, instance);
     if (!extension_error) extension_error = inspect_subsystems(module, instance);
     if (!extension_error) extension_error = inspect_cheats(module, instance);
+    if (!extension_error) extension_error = inspect_peripherals(module, instance);
     api->destroy(instance);
     if (extension_error) return fail(module, extension_error);
     printf("PASS CorvusAPI %u: %s (%s), system=%s, formats=%s, state=%s, battery=%s\n",

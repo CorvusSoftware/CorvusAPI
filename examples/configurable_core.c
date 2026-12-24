@@ -16,6 +16,9 @@ typedef struct configurable_instance {
     int pressed[2];
     uint8_t cheat_value[2];
     size_t cheat_count[2];
+    int32_t light[2], tilt[2];
+    int buzz[2];
+    uint32_t motor[2];
     const char *error;
     uint64_t generation[2], acknowledged[2], copied[2];
 } configurable_instance;
@@ -66,6 +69,9 @@ static int load_contents(configurable_instance *c, const corvus_game *games, siz
         c->battery[i] = games[i].battery_size ? games[i].battery_data[0] : 0;
         c->pressed[i] = 0;
         c->cheat_count[i] = 0;
+        c->light[i] = c->tilt[i] = 0;
+        c->buzz[i] = 0;
+        c->motor[i] = 0;
         /* Keep generations monotonic across sessions to reject stale acks. */
         ++c->generation[i];
         c->acknowledged[i] = c->generation[i];
@@ -91,7 +97,9 @@ static int av(void *core, corvus_av_info *out) {
 }
 static void button(void *core, uint32_t player, uint32_t key, int pressed) {
     configurable_instance *c = (configurable_instance *)core;
-    if (c && player < c->slots && key == CORVUS_BUTTON_A) c->pressed[player] = pressed != 0;
+    if (!c || player >= c->slots) return;
+    if (key == CORVUS_BUTTON_A) c->pressed[player] = pressed != 0;
+    if (key == CORVUS_BUTTON_B) c->buzz[player] = pressed != 0;
 }
 static int frame(void *core) {
     configurable_instance *c = (configurable_instance *)core;
@@ -100,10 +108,11 @@ static int frame(void *core) {
     int16_t samples[1600] = {0};
     for (uint32_t i = 0; i < c->slots; ++i) {
         if (c->cheat_count[i]) c->tone[i] = c->cheat_value[i];
-        uint8_t tone = (uint8_t)(c->tone[i] + c->applied_bias);
+        uint8_t tone = (uint8_t)(c->tone[i] + c->applied_bias + c->light[i] + c->tilt[i]);
         if (c->pressed[i] || c->selected[0]) tone = (uint8_t)(255u - tone);
         pixels[i] = UINT32_C(0xFF000000) | ((uint32_t)tone * UINT32_C(0x010101));
         if (c->pressed[i]) { ++c->battery[i]; ++c->generation[i]; }
+        c->motor[i] = c->buzz[i] ? CORVUS_PERIPHERALS_FULL_SCALE : 0;
         /* Mix both synthetic players in the one stereo stream. */
         samples[0] = samples[1] = (int16_t)(samples[0] + tone);
     }
@@ -115,6 +124,8 @@ static int reset(void *core) {
     configurable_instance *c = (configurable_instance *)core;
     if (!c || !c->slots) return 0;
     c->pressed[0] = c->pressed[1] = 0;
+    c->buzz[0] = c->buzz[1] = 0;
+    c->motor[0] = c->motor[1] = 0;
     c->applied_bias = c->selected[1];
     return 1;
 }
@@ -235,6 +246,36 @@ CORVUS_API_EXPORT int corvus_get_cheats_api(uint32_t version, corvus_cheats_api 
     if (version != CORVUS_CHEATS_API_VERSION || !out || out->struct_size < sizeof(*out)) return 0;
     const corvus_cheats_api api = {sizeof(api), CORVUS_CHEATS_API_VERSION,
         cheat_capabilities, cheat_validate, cheat_replace};
+    *out = api;
+    return 1;
+}
+/* Light and tilt shift the tone; holding B runs an on/off motor. */
+static uint32_t peripheral_sensors(void *core, uint32_t player) {
+    configurable_instance *c = (configurable_instance *)core;
+    return c && player < c->slots ? CORVUS_SENSOR_LIGHT | CORVUS_SENSOR_TILT : 0;
+}
+static int32_t axis(int32_t value, int32_t minimum) {
+    if (value < minimum) return minimum;
+    return value > CORVUS_PERIPHERALS_FULL_SCALE ? CORVUS_PERIPHERALS_FULL_SCALE : value;
+}
+static int peripheral_set_sensor(void *core, uint32_t player, uint32_t sensor,
+                                 int32_t x, int32_t y) {
+    configurable_instance *c = (configurable_instance *)core;
+    if (!c || player >= c->slots) return 0;
+    if (sensor == CORVUS_SENSOR_LIGHT) c->light[player] = axis(x, 0) / 1024;
+    else if (sensor == CORVUS_SENSOR_TILT)
+        c->tilt[player] = axis(x, -32768) / 4096 + axis(y, -32768) / 8192;
+    else return 0;
+    return 1;
+}
+static uint32_t peripheral_rumble(void *core, uint32_t player) {
+    configurable_instance *c = (configurable_instance *)core;
+    return c && player < c->slots ? c->motor[player] : 0;
+}
+CORVUS_API_EXPORT int corvus_get_peripherals_api(uint32_t version, corvus_peripherals_api *out) {
+    if (version != CORVUS_PERIPHERALS_API_VERSION || !out || out->struct_size < sizeof(*out)) return 0;
+    const corvus_peripherals_api api = {sizeof(api), CORVUS_PERIPHERALS_API_VERSION,
+        peripheral_sensors, peripheral_set_sensor, peripheral_rumble};
     *out = api;
     return 1;
 }

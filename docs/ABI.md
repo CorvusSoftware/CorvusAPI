@@ -120,3 +120,10 @@ l'ensemble des obligations applicables.
 The optional `corvus_get_cheats_api` negotiates version1 without altering ABI0.
 [CHEATS.md](CHEATS.md) defines loaded-slot capabilities, pure validation and atomic
 replacement of active native-code lists. Missing extension preserves legacy use.
+
+## Sensors and rumble extension
+
+The optional `corvus_get_peripherals_api` negotiates version1 without altering ABI0.
+[PERIPHERALS.md](PERIPHERALS.md) defines the cartridge sensors of a loaded slot, their
+units and lifetime, and the motor strength read after each frame. Missing extension
+preserves legacy use.

@@ -6,6 +6,7 @@
 - **ABI de base :** `CORVUS_API_VERSION == 0`, **expérimentale**.
 - **Extension de lecture mémoire :** version 1, optionnelle et négociée par `corvus_get_achievements_api`.
 - **Options et sous-systemes :** extensions version 1, facultatives et negociees par `corvus_get_options_api` et `corvus_get_subsystem_api` ; voir [CONFIGURATION.md](CONFIGURATION.md). Les modules historiques restent acceptes.
+- **Capteurs et vibration :** extension version 1, facultative et négociée par `corvus_get_peripherals_api` ; voir [PERIPHERALS.md](PERIPHERALS.md).
 - **En-tête canonique :** `<corvusapi.h>`, sans dépendance externe au-delà de la bibliothèque standard C.
 - L'ancien chemin `<corvus/api.h>` n'est plus distribué. Tous les consommateurs de l'API de base doivent utiliser `<corvusapi.h>`.
 - `<achievements.h>` est désormais installé directement à côté de `<corvusapi.h>` ; il inclut ce dernier et n'ajoute aucun second contrat. L'ancien `<corvus/achievements.h>` est supprimé. Pour tout utiliser, `<corvusapi.h>` suffit.
@@ -21,7 +22,7 @@ CorvusAPI ne garantit pas encore une compatibilité binaire entre toutes les ré
 5. Ne jamais faire traverser cette frontière à un handle privé de moteur, un type C++, un objet Android, un allocateur privé ou une dépendance à un frontend spécifique.
 6. Maintenir la documentation, les exemples, les tests C11/C++20 et les consommateurs historiques avec toute évolution.
 
-Les capacités telles que link cable, triche, capteurs ou vibration ne sont **pas** promises par l'ABI de base actuelle. Les sessions de sous-système et les triches natives ont des extensions publiques facultatives séparées ; leur absence reste supportée. Les autres capacités nécessiteront leur propre contrat avant d'être annoncées comme universelles.
+Les capacités telles que link cable, triche, capteurs ou vibration ne sont **pas** promises par l'ABI de base actuelle. Les sessions de sous-système, les triches natives, les capteurs et la vibration ont des extensions publiques facultatives séparées ; leur absence reste supportée. Les autres capacités nécessiteront leur propre contrat avant d'être annoncées comme universelles.
 
 ## Rôles et licences
 

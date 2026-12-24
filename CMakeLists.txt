@@ -86,6 +86,11 @@ if(CORVUSAPI_BUILD_TESTS)
     target_link_libraries(corvusapi_cheats_test PRIVATE CorvusAPI::CorvusAPI)
     corvusapi_set_warnings(corvusapi_cheats_test)
     add_test(NAME corvusapi_cheats COMMAND corvusapi_cheats_test)
+    add_executable(corvusapi_peripherals_test tests/peripherals_test.c examples/configurable_core.c)
+    target_compile_features(corvusapi_peripherals_test PRIVATE c_std_11)
+    target_link_libraries(corvusapi_peripherals_test PRIVATE CorvusAPI::CorvusAPI)
+    corvusapi_set_warnings(corvusapi_peripherals_test)
+    add_test(NAME corvusapi_peripherals COMMAND corvusapi_peripherals_test)
     add_test(NAME corvusapi_verify_configuration
         COMMAND corvusapi-verify "$<TARGET_FILE:corvusapi_configurable_core>")
     add_executable(corvusapi_configuration_test
@@ -104,7 +109,7 @@ if(CORVUSAPI_BUILD_TESTS)
     corvusapi_set_warnings(corvusapi_lifecycle_test)
     add_test(NAME corvusapi_lifecycle COMMAND corvusapi_lifecycle_test)
 
-    foreach(fixture RANGE 1 4)
+    foreach(fixture RANGE 1 6)
         add_library(corvusapi_invalid_${fixture} SHARED tests/invalid_extensions.c)
         target_compile_features(corvusapi_invalid_${fixture} PRIVATE c_std_11)
         target_compile_definitions(corvusapi_invalid_${fixture} PRIVATE

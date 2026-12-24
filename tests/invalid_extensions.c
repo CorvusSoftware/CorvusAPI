@@ -59,4 +59,25 @@ CORVUS_API_EXPORT int corvus_get_cheats_api(uint32_t version, corvus_cheats_api 
     *out = api; /* Deliberately missing every required function. */
     return 1;
 }
+#elif CORVUS_INVALID_FIXTURE == 5 || CORVUS_INVALID_FIXTURE == 6
+static uint32_t invalid_sensors(void *core, uint32_t player) {
+    (void)core; (void)player;
+    return CORVUS_INVALID_FIXTURE == 6 ? CORVUS_SENSOR_TILT : 0; /* Without content. */
+}
+static int invalid_set_sensor(void *core, uint32_t player, uint32_t sensor, int32_t x, int32_t y) {
+    (void)core; (void)player; (void)sensor; (void)x; (void)y; return 0;
+}
+static uint32_t invalid_rumble(void *core, uint32_t player) {
+    (void)core; (void)player; return 0;
+}
+CORVUS_API_EXPORT int corvus_get_peripherals_api(uint32_t version, corvus_peripherals_api *out) {
+    if (version != CORVUS_PERIPHERALS_API_VERSION || !out || out->struct_size < sizeof(*out)) return 0;
+    const corvus_peripherals_api api = {
+        .struct_size = sizeof(api), .api_version = CORVUS_PERIPHERALS_API_VERSION,
+        .sensors = invalid_sensors, .set_sensor = invalid_set_sensor,
+        .rumble = CORVUS_INVALID_FIXTURE == 6 ? invalid_rumble : NULL
+    };
+    *out = api;
+    return 1;
+}
 #endif
